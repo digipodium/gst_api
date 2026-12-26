@@ -66,6 +66,12 @@ Geophysical Society of Tulsa`,
  */
 const sendEventReminderEmail = async (toEmail, event) => {
   try {
+    const dateStr = event.event_date ? new Date(event.event_date).toLocaleDateString() : 'Upcoming';
+    const timeStr = event.start_time ? ` at ${String(event.start_time).slice(0, 5)}` : '';
+    const locationStr = event.location_type === 'online'
+      ? (event.location_url ? `Online (${event.location_url})` : 'Online')
+      : [event.location_name, event.location_address].filter(Boolean).join(' — ') || 'TBD';
+
     const info = await transporter.sendMail({
       from: env.emailFrom,
       to: toEmail,
@@ -75,8 +81,8 @@ const sendEventReminderEmail = async (toEmail, event) => {
 This is a reminder that the event "${event.title}" is coming up soon!
 
 Event Details:
-- Date: ${new Date(event.event_date).toLocaleDateString()}
-- Location: ${event.location_type === 'online' ? 'Online' : event.location_address || 'TBD'}
+- Date & Time: ${dateStr}${timeStr}
+- Location: ${locationStr}
 
 We look forward to seeing you there!
 
@@ -86,8 +92,8 @@ Geophysical Society of Tulsa`,
 <p>This is a reminder that the event <strong>${event.title}</strong> is coming up soon!</p>
 <h3>Event Details:</h3>
 <ul>
-  <li><strong>Date:</strong> ${new Date(event.event_date).toLocaleDateString()}</li>
-  <li><strong>Location:</strong> ${event.location_type === 'online' ? 'Online' : event.location_address || 'TBD'}</li>
+  <li><strong>Date &amp; Time:</strong> ${dateStr}${timeStr}</li>
+  <li><strong>Location:</strong> ${locationStr}</li>
 </ul>
 <p>We look forward to seeing you there!</p>
 <p>Best regards,<br/>Geophysical Society of Tulsa</p>`,
@@ -96,8 +102,10 @@ Geophysical Society of Tulsa`,
     if (env.smtp.host && env.smtp.host.includes('ethereal.email')) {
       console.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
     }
+    return true;
   } catch (error) {
     console.error(`Failed to send reminder email to ${toEmail}:`, error);
+    return false;
   }
 };
 

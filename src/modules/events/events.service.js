@@ -144,9 +144,11 @@ const getEventRegistrations = async (eventId) => {
     }
 
     // Calculate unit price and expected amount as fallback if amount_paid is 0
-    const ticketCost = r.attendee_type === 'guest'
-      ? (Number(event.non_member_ticket_cost) || Number(event.ticket_cost) || 0)
-      : (Number(event.member_ticket_cost) || Number(event.ticket_cost) || 0);
+    const ticketCost = r.attendee_type === 'custom' && event.custom_ticket_name
+      ? (Number(event.custom_ticket_cost) || 0)
+      : r.attendee_type === 'guest'
+        ? (Number(event.non_member_ticket_cost) || Number(event.ticket_cost) || 0)
+        : (Number(event.member_ticket_cost) || Number(event.ticket_cost) || 0);
     const expectedAmount = ticketCost * partySize;
     const amount = Number(r.amount_paid) > 0 ? Number(r.amount_paid) : expectedAmount;
 
@@ -214,7 +216,67 @@ const updateRegistrationPaymentStatus = async (registrationId, payment_status, p
   return { id: registrationId, payment_status, payment_method };
 };
 
+const sendManualReminders = async (eventId, { onlyUnsent = false } = {}) => {
+  const event = await repo.getEventById(eventId);
+  if (!event) throw ApiError.notFound('Event not found');
+  if (event.status !== 'upcoming') {
+    throw ApiError.badRequest('Manual reminders can only be sent for published upcoming events.');
+  }
+
+  const registrations = await repo.getEventRegistrations(eventId);
+  const eligible = registrations.filter((r) => {
+    if (!r.attendee_email) return false;
+    if (r.payment_status === 'refunded') return false;
+    if (onlyUnsent && r.reminder_sent) return false;
+    return true;
+  });
+
+  if (eligible.length === 0) {
+    return {
+      event_id: eventId,
+      title: event.title,
+      total_recipients: 0,
+      sent_count: 0,
+      failed_count: 0,
+    };
+  }
+
+  // Group registration IDs by normalized email so each person receives one reminder
+  const byEmail = new Map();
+  for (const reg of eligible) {
+    const key = reg.attendee_email.trim().toLowerCase();
+    if (!byEmail.has(key)) byEmail.set(key, { email: reg.attendee_email.trim(), ids: [] });
+    byEmail.get(key).ids.push(reg.id);
+  }
+
+  const db = require('../../config/db');
+  let sentCount = 0;
+  let failedCount = 0;
+
+  for (const { email, ids } of byEmail.values()) {
+    const ok = await mailerService.sendEventReminderEmail(email, event);
+    if (ok) {
+      sentCount += 1;
+      await db.query(
+        `UPDATE event_registrations SET reminder_sent = 1 WHERE id IN (${ids.map(() => '?').join(',')})`,
+        ids
+      );
+    } else {
+      failedCount += 1;
+    }
+  }
+
+  return {
+    event_id: eventId,
+    title: event.title,
+    total_recipients: byEmail.size,
+    sent_count: sentCount,
+    failed_count: failedCount,
+  };
+};
+
 module.exports = {
   listEvents, getEventById, createEvent, updateEvent, deleteEvent,
   registerForEvent, getEventRegistrations, updateRegistrationPaymentStatus,
+  sendManualReminders,
 };

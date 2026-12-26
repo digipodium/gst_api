@@ -21,6 +21,8 @@ const createEventValidation = [
   body('ticket_cost').optional().isFloat({ min: 0 }),
   body('member_ticket_cost').optional().isFloat({ min: 0 }),
   body('non_member_ticket_cost').optional().isFloat({ min: 0 }),
+  body('custom_ticket_name').optional({ nullable: true }).isString().trim().isLength({ max: 100 }),
+  body('custom_ticket_cost').optional({ nullable: true }).isFloat({ min: 0 }),
   body('featured').optional().isBoolean(),
   body('duration_minutes').optional({ nullable: true }).isInt({ min: 1, max: 1440 })
     .withMessage('Duration must be between 1 and 1440 minutes').toInt(),
@@ -31,8 +33,8 @@ const registerEventValidation = [
   body('attendee_name').trim().notEmpty().withMessage('Attendee name is required'),
   body('attendee_email').isEmail().normalizeEmail().withMessage('Valid email is required'),
   body('company').optional().isString(),
-  body('attendee_type').optional().isIn(['member','guest']),
-  body('payment_method').optional().isIn(['card','at_door','waived']),
+  body('attendee_type').optional().isIn(['member','guest','custom']),
+  body('payment_method').optional().isIn(['card','paypal','at_door','waived']),
   body('guests').optional().isArray(),
   body('guests.*').optional().isString().trim().notEmpty(),
 ];

@@ -74,6 +74,21 @@ const updateRegistrationStatus = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+const sendManualReminders = async (req, res, next) => {
+  try {
+    const onlyUnsent = Boolean(req.body?.only_unsent);
+    const result = await service.sendManualReminders(Number(req.params.id), { onlyUnsent });
+    sendSuccess(
+      res,
+      200,
+      result.total_recipients === 0
+        ? 'No eligible registered attendees to remind'
+        : `Sent reminder to ${result.sent_count} of ${result.total_recipients} attendee(s)`,
+      result
+    );
+  } catch (err) { next(err); }
+};
+
 const uploadImage = (req, res, next) => {
   try {
     if (!req.file) throw new Error('No file uploaded');
@@ -93,5 +108,5 @@ const uploadResource = (req, res, next) => {
 module.exports = {
   listEvents, getEventById, createEvent, updateEvent, deleteEvent,
   registerForEvent, getEventRegistrations, updateRegistrationStatus,
-  uploadImage, uploadResource
+  sendManualReminders, uploadImage, uploadResource
 };

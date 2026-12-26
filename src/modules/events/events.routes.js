@@ -41,6 +41,11 @@ router.delete('/:id', verifyToken, requireRole('admin'),
 );
 // GET    /api/events/:id/registrations
 router.get('/:id/registrations', verifyToken, requireRole('admin', 'executive'), ctrl.getEventRegistrations);
+// POST   /api/events/:id/send-reminders
+router.post('/:id/send-reminders', verifyToken, requireRole('admin', 'executive'),
+  activityLog('EVENT_REMINDERS_SENT', (req) => `event:${req.params.id}`, (req) => ({ event_id: req.params.id, only_unsent: Boolean(req.body?.only_unsent) })),
+  ctrl.sendManualReminders
+);
 // PATCH  /api/events/registrations/:regId/status
 router.patch('/registrations/:regId/status', verifyToken, requireRole('admin', 'executive'),
   activityLog(

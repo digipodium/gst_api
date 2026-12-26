@@ -100,7 +100,7 @@ const createEvent = async (data, userId) => {
     speaker_name, speaker_org, speaker_image_url, speaker_bio, event_date, start_time, end_time,
     duration_minutes,
     rsvp_deadline, location_name, location_address, location_type,
-    location_url, capacity, ticket_cost, member_ticket_cost, non_member_ticket_cost, register_url, status, featured, color,
+    location_url, capacity, ticket_cost, member_ticket_cost, non_member_ticket_cost, custom_ticket_name, custom_ticket_cost, register_url, status, featured, color,
     banner_url, video_url, gallery = [], keynotes = [],
   } = data;
 
@@ -117,14 +117,16 @@ const createEvent = async (data, userId) => {
      (title, event_type, category, description, detailed_summary,
       speaker_name, speaker_org, speaker_image_url, speaker_bio, event_date, start_time, end_time, duration_minutes,
       rsvp_deadline, location_name, location_address, location_type, location_url,
-      capacity, ticket_cost, member_ticket_cost, non_member_ticket_cost, register_url, status, featured, color, banner_url, video_url, created_by)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      capacity, ticket_cost, member_ticket_cost, non_member_ticket_cost, custom_ticket_name, custom_ticket_cost, register_url, status, featured, color, banner_url, video_url, created_by)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [title, event_type, category||null, description||null, detailed_summary||null,
      speaker_name||null, speaker_org||null, speaker_image_url||null, speaker_bio||null, event_date, start_time||null, resolvedEndTime,
      duration_minutes ? Number(duration_minutes) : null,
      rsvp_deadline||null, location_name||null, location_address||null,
      location_type||'physical', location_url||null, capacity||0, ticket_cost||0.00,
      member_ticket_cost||0.00, non_member_ticket_cost||0.00,
+     custom_ticket_name ? custom_ticket_name.trim() : null,
+     custom_ticket_cost !== undefined && custom_ticket_cost !== null && custom_ticket_cost !== '' ? Number(custom_ticket_cost) : null,
      register_url||null, status||'upcoming', featured?1:0, color||'teal',
      banner_url||null, video_url||null, userId]
   );
@@ -153,7 +155,7 @@ const updateEvent = async (id, data) => {
     'title','event_type','category','description','detailed_summary',
     'speaker_name','speaker_org','speaker_image_url','speaker_bio','event_date','start_time','end_time','duration_minutes',
     'rsvp_deadline','location_name','location_address','location_type','location_url',
-    'capacity','ticket_cost','member_ticket_cost','non_member_ticket_cost','register_url','status','featured','color','banner_url','video_url',
+    'capacity','ticket_cost','member_ticket_cost','non_member_ticket_cost','custom_ticket_name','custom_ticket_cost','register_url','status','featured','color','banner_url','video_url',
   ];
   allowed.forEach((f) => {
     if (data[f] !== undefined) { fields.push(`${f} = ?`); values.push(data[f]); }
@@ -208,13 +210,18 @@ const deleteEvent = async (id) => {
 // ── Registrations ─────────────────────────────────────────
 
 const registerForEvent = async (eventId, data, userId) => {
-  const { attendee_name, attendee_email, company, dietary_notes, attendee_type, payment_method, guests = [] } = data;
+  const {
+    attendee_name, attendee_email, company, dietary_notes,
+    attendee_type, payment_method, payment_status, guests = [],
+  } = data;
   
-  const [eventRows] = await db.execute('SELECT ticket_cost, member_ticket_cost, non_member_ticket_cost FROM events WHERE id = ?', [eventId]);
+  const [eventRows] = await db.execute('SELECT ticket_cost, member_ticket_cost, non_member_ticket_cost, custom_ticket_name, custom_ticket_cost FROM events WHERE id = ?', [eventId]);
   let ticketCost = 0;
   if (eventRows.length) {
     const ev = eventRows[0];
-    if (attendee_type === 'guest') {
+    if (attendee_type === 'custom' && ev.custom_ticket_name) {
+      ticketCost = Number(ev.custom_ticket_cost) || 0;
+    } else if (attendee_type === 'guest') {
       ticketCost = Number(ev.non_member_ticket_cost) || Number(ev.ticket_cost) || 0;
     } else {
       ticketCost = Number(ev.member_ticket_cost) || Number(ev.ticket_cost) || 0;
@@ -223,14 +230,15 @@ const registerForEvent = async (eventId, data, userId) => {
   
   const guestList = Array.isArray(guests) ? guests : [];
   const amount = ticketCost * (1 + guestList.length);
+  const resolvedPaymentStatus = ['pending', 'paid'].includes(payment_status) ? payment_status : 'pending';
 
   const [result] = await db.execute(
     `INSERT INTO event_registrations
      (event_id, user_id, attendee_name, attendee_email, company, dietary_notes,
       attendee_type, guests, payment_method, payment_status, amount_paid)
-     VALUES (?,?,?,?,?,?,?,?,?, 'pending',?)`,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [eventId, userId || null, attendee_name, attendee_email, company || null,
-     dietary_notes || null, attendee_type || (userId ? 'member' : 'guest'), JSON.stringify(guestList), payment_method || 'card', amount]
+     dietary_notes || null, attendee_type || (userId ? 'member' : 'guest'), JSON.stringify(guestList), payment_method || 'card', resolvedPaymentStatus, amount]
   );
   return result.insertId;
 };

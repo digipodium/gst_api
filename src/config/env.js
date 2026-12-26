@@ -42,4 +42,10 @@ module.exports = {
 
   frontendUrl:      process.env.FRONTEND_URL || 'http://localhost:5173',
   bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS, 10) || 12,
+
+  paypal: {
+    clientId:     process.env.PAYPAL_CLIENT_ID || '',
+    clientSecret: process.env.PAYPAL_SECRET_ID || process.env.PAYPAL_CLIENT_SECRET || '',
+    apiBase:      (process.env.PAYPAL_API_BASE || 'https://api-m.sandbox.paypal.com').replace(/\/+$/, ''),
+  },
 };

@@ -1,5 +1,7 @@
 'use strict';
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
@@ -17,12 +19,17 @@ const contactRoutes = require('./modules/contact/contact.routes');
 const sponsorsRoutes = require('./modules/sponsors/sponsors.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
 const settingsRoutes = require('./modules/settings/settings.route');
+const paypalRoutes = require('./modules/paypal/paypal.routes');
 
 const app = express();
+
+// Trust reverse proxy (Hostinger / cPanel / Nginx) for accurate client IPs & rate limiting
+app.set('trust proxy', 1);
 
 // ── Security headers (helmet) ────────────────────────────
 app.use(helmet({
   crossOriginResourcePolicy: false,
+  contentSecurityPolicy: false,
 }));
 console.log(config.frontendUrl);
 
@@ -38,8 +45,7 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// ── Static Files ─────────────────────────────────────────
-const path = require('path');
+// ── Static Files (uploads & public assets) ───────────────
 app.use(express.static(path.join(__dirname, '../public')));
 
 // ── Global rate limiter ──────────────────────────────────
@@ -50,7 +56,7 @@ const globalLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests — please try again later' },
 });
-app.use(globalLimiter);
+app.use('/api', globalLimiter);
 
 // ── Stricter limiter for auth endpoints ──────────────────
 const authLimiter = rateLimit({
@@ -75,8 +81,25 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/sponsors', sponsorsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/paypal', paypalRoutes);
 
-// ── 404 handler ──────────────────────────────────────────
+// ── API 404 handler ──────────────────────────────────────
+app.use('/api', notFoundMiddleware);
+
+// ── Serve Frontend SPA (inside backend/public/dist) ──────
+const frontendDistPath = path.join(__dirname, '../public/dist');
+
+if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
+  app.use(express.static(frontendDistPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+      return next();
+    }
+    return res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+}
+
+// ── Fallback 404 handler ─────────────────────────────────
 app.use(notFoundMiddleware);
 
 // ── Global error handler (must be last) ──────────────────
