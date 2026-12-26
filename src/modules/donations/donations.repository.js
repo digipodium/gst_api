@@ -2,14 +2,13 @@
 const db = require('../../config/db');
 
 const createDonation = async (data, userId) => {
-  const { donor_name, donor_email, amount, is_monthly, payment_method } = data;
+  const { donor_name, donor_email, amount, is_monthly, payment_method, payment_status } = data;
+  const resolvedStatus = payment_status === 'completed' ? 'completed' : 'pending';
   const [r] = await db.execute(
     `INSERT INTO donations (donor_name, donor_email, amount, is_monthly, payment_method, payment_status, user_id)
-     VALUES (?,?,?,?,?,'pending',?)`,
-    [donor_name||null, donor_email, amount, is_monthly?1:0, payment_method||'card', userId||null]
+     VALUES (?,?,?,?,?,?,?)`,
+    [donor_name||null, donor_email, amount, is_monthly?1:0, payment_method||'check', resolvedStatus, userId||null]
   );
-  // Simulate payment success (in production, hook into Stripe webhook)
-  await db.execute("UPDATE donations SET payment_status='completed' WHERE id=?", [r.insertId]);
   return r.insertId;
 };
 

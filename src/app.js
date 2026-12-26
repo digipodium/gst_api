@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const helmet = require('helmet');
 const cors = require('cors');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const config = require('./config/env');
 
 const { errorMiddleware, notFoundMiddleware } = require('./middleware/error.middleware');
@@ -91,8 +91,8 @@ const frontendDistPath = path.join(__dirname, '../public/dist');
 
 if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
   app.use(express.static(frontendDistPath));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
       return next();
     }
     return res.sendFile(path.join(frontendDistPath, 'index.html'));

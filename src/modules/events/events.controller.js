@@ -50,7 +50,8 @@ const registerForEvent = async (req, res, next) => {
     const id = await service.registerForEvent(
       Number(req.params.id),
       req.body,
-      req.user?.id || null
+      req.user?.id || null,
+      req.user?.role || null
     );
     sendSuccess(res, 201, 'Registration confirmed', { registration_id: id });
   } catch (err) { next(err); }

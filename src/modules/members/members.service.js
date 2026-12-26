@@ -190,12 +190,8 @@ const renewMember = async (id, months = 12) => {
   return repo.getMemberById(id);
 };
 
-const renewMyMembership = async (userId, months = 12) => {
-  const member = await repo.getMemberByUserId(userId);
-  if (!member) throw ApiError.notFound('Member profile not found');
-  const updated = await repo.renewMember(member.id, months);
-  if (!updated) throw ApiError.badRequest('Failed to renew membership');
-  return repo.getMemberByUserId(userId);
+const renewMyMembership = async () => {
+  throw ApiError.forbidden('Self-service renewal requires verified PayPal payment.');
 };
 
 const updateMemberExpiration = async (id, expiresAt) => {

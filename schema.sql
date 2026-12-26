@@ -345,6 +345,19 @@ CREATE TABLE IF NOT EXISTS system_settings (
   updated_at    TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ─────────────────────────────────────────────────────────────────
+-- 17. PAYPAL ORDERS (Replay Protection & Audit)
+-- ─────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS paypal_orders (
+  order_id        VARCHAR(100) PRIMARY KEY,
+  purpose         VARCHAR(50) NOT NULL,
+  expected_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  captured_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  user_id         INT UNSIGNED DEFAULT NULL,
+  created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ─────────────────────────────────────────────────────────────────

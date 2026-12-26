@@ -68,14 +68,17 @@ const deleteEvent = async (id, userId, password) => {
   if (!deleted) throw ApiError.notFound('Event not found');
 };
 
-const registerForEvent = async (eventId, data, userId) => {
+const registerForEvent = async (eventId, data, userId, userRole = null) => {
   const event = await repo.getEventById(eventId);
   if (!event) throw ApiError.notFound('Event not found');
   if (event.status !== 'upcoming') throw ApiError.badRequest('Event is not open for registration');
 
-  // ── Pending member gate ───────────────────────────────────────────────
-  // If the request is authenticated, look up the member record and block
-  // pending members from booking until an admin approves their application.
+  // Restrict waived fees to admins / executives
+  if (data.payment_method === 'waived' && !['admin', 'executive'].includes(userRole)) {
+    throw ApiError.forbidden('Only admins or executives can waive registration fees.');
+  }
+
+  // Enforce active membership for member pricing & block pending members
   if (userId) {
     const member = await membersRepo.getMemberByUserId(userId);
     if (member && member.status === 'pending') {
@@ -84,8 +87,12 @@ const registerForEvent = async (eventId, data, userId) => {
         'You will be able to register for events once an admin approves your account.'
       );
     }
+    if (data.attendee_type === 'member' && (!member || member.status !== 'active')) {
+      throw ApiError.forbidden('An active membership is required for member ticket pricing.');
+    }
+  } else if (data.attendee_type === 'member') {
+    throw ApiError.forbidden('Please sign in with an active membership for member ticket pricing.');
   }
-  // ─────────────────────────────────────────────────────────────────────
 
   // Check capacity
   if (event.capacity > 0) {

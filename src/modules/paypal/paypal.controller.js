@@ -12,7 +12,7 @@ const getConfig = (req, res, next) => {
 
 const createOrder = async (req, res, next) => {
   try {
-    const result = await service.createOrder(req.body || {});
+    const result = await service.createOrder(req.body || {}, req.user);
     sendSuccess(res, 201, 'PayPal order created', result);
   } catch (err) {
     next(err);
